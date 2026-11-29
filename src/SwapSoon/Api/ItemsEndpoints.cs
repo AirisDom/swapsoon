@@ -18,6 +18,8 @@ public static class ItemsEndpoints
         group.MapGet("/", ListItems);
         group.MapPost("/", CreateItem);
         group.MapDelete("/{id:int}", DeleteItem);
+        group.MapPost("/{id:int}/replacements", MarkReplaced);
+        group.MapGet("/{id:int}/history", GetHistory);
 
         return app;
     }
@@ -75,6 +77,60 @@ public static class ItemsEndpoints
             .ExecuteDeleteAsync(cancellationToken);
 
         return deleted > 0 ? TypedResults.NoContent() : TypedResults.NotFound();
+    }
+
+    private static async Task<Results<Ok<ItemResponse>, NotFound>> MarkReplaced(
+        int id,
+        AppDbContext db,
+        UrgencyCalculator calculator,
+        CancellationToken cancellationToken)
+    {
+        var item = await db.Items.FindAsync([id], cancellationToken);
+        if (item is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var today = calculator.Today();
+        var alreadyReplacedToday = await db.Replacements
+            .AnyAsync(r => r.ItemId == id && r.ReplacedOn == today, cancellationToken);
+
+        if (!alreadyReplacedToday)
+        {
+            item.Replacements.Add(new Replacement { ReplacedOn = today });
+            item.LastReplacedOn = today;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return TypedResults.Ok(ToResponse(item, calculator));
+    }
+
+    private static async Task<Results<Ok<HistoryResponse>, NotFound>> GetHistory(
+        int id,
+        AppDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var item = await db.Items
+            .AsNoTracking()
+            .Where(i => i.Id == id)
+            .Select(i => new
+            {
+                i.Id,
+                i.Name,
+                i.IntervalDays,
+                Dates = i.Replacements.Select(r => r.ReplacedOn).ToList(),
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (item is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var newestFirst = item.Dates.OrderDescending().ToList();
+        var stats = IntervalStatsCalculator.Calculate(item.IntervalDays, item.Dates);
+
+        return TypedResults.Ok(new HistoryResponse(item.Id, item.Name, newestFirst, stats));
     }
 
     private static Dictionary<string, string[]> Validate(CreateItemRequest request)

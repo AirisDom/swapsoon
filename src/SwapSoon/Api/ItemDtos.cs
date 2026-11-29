@@ -12,3 +12,9 @@ public record ItemResponse(
     DateOnly NextDue,
     int DaysUntilDue,
     Urgency Urgency);
+
+public record HistoryResponse(
+    int ItemId,
+    string Name,
+    IReadOnlyList<DateOnly> ReplacedOn,
+    IntervalStats Stats);
