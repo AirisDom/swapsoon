@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SwapSoon</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #1f2933;
+      --muted: #616e7c;
+      --border: #d9dee4;
+      --accent: #2563eb;
+      --overdue: #b42318;
+      --overdue-bg: #fdecea;
+      --soon: #92400e;
+      --soon-bg: #fef3c7;
+      --fine: #166534;
+      --fine-bg: #e7f6ec;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 3rem;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
+      margin-bottom: 1rem;
+    }
+
+    h1 { margin: 0; font-size: 1.75rem; }
+    h2 { margin: 0 0 0.75rem; font-size: 1.1rem; }
+    .tagline { margin: 0.25rem 0 0; color: var(--muted); }
+
+    section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    form {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 0.75rem;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    input {
+      font: inherit;
+      padding: 0.4rem 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    #name { width: 16rem; }
+    #interval { width: 7rem; }
+
+    button, .button {
+      font: inherit;
+      font-size: 0.9rem;
+      padding: 0.4rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    button:hover, .button:hover { border-color: var(--accent); }
+    button:disabled { opacity: 0.6; cursor: default; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.danger:hover { border-color: var(--overdue); color: var(--overdue); }
+
+    .message { margin: 0.75rem 0 0; color: var(--overdue); }
+    .message:empty { display: none; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 0.5rem; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
+    tr.overdue td:first-child { box-shadow: inset 4px 0 0 var(--overdue); }
+    tr.due-this-week td:first-child { box-shadow: inset 4px 0 0 var(--soon); }
+    tr.fine td:first-child { box-shadow: inset 4px 0 0 var(--fine); }
+
+    .badge {
+      display: inline-block;
+      padding: 0.1rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .badge.overdue { color: var(--overdue); background: var(--overdue-bg); }
+    .badge.due-this-week { color: var(--soon); background: var(--soon-bg); }
+    .badge.fine { color: var(--fine); background: var(--fine-bg); }
+
+    tr.history td { background: var(--bg); }
+    .history-stats { margin: 0 0 0.5rem; }
+    .history-dates { margin: 0; padding-left: 1.25rem; columns: 3 10rem; color: var(--muted); }
+
+    .empty { color: var(--muted); margin: 0.5rem 0 0; }
+
+    @media (max-width: 640px) {
+      .hide-narrow { display: none; }
+      #name { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>SwapSoon</h1>
+        <p class="tagline">Know when it's time to replace the things you always forget.</p>
+      </div>
+      <a class="button" id="export" href="/api/calendar.ics" download>Export to calendar (.ics)</a>
+    </header>
+
+    <section aria-labelledby="add-heading">
+      <h2 id="add-heading">Add an item</h2>
+      <form id="add-form">
+        <label>
+          Name
+          <input id="name" name="name" type="text" maxlength="100" placeholder="e.g. Water filter" required>
+        </label>
+        <label>
+          Every (days)
+          <input id="interval" name="interval" type="number" min="1" max="3650" step="1" placeholder="90" required>
+        </label>
+        <label>
+          Last replaced
+          <input id="last-replaced" name="lastReplaced" type="date" required>
+        </label>
+        <button class="primary" type="submit">Add item</button>
+      </form>
+      <p class="message" id="form-message" role="alert"></p>
+    </section>
+
+    <section aria-labelledby="items-heading">
+      <h2 id="items-heading">Your items</h2>
+      <table id="items-table" hidden>
+        <thead>
+          <tr>
+            <th scope="col">Item</th>
+            <th scope="col" class="hide-narrow">Every</th>
+            <th scope="col" class="hide-narrow">Last replaced</th>
+            <th scope="col">Due</th>
+            <th scope="col">Days left</th>
+            <th scope="col">Status</th>
+            <th scope="col"><span class="hide-narrow">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody id="items"></tbody>
+      </table>
+      <p class="empty" id="empty" hidden>No items yet. Add one above to start tracking it.</p>
+      <p class="message" id="list-message" role="alert"></p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

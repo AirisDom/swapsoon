@@ -23,6 +23,9 @@ using (var scope = app.Services.CreateScope())
     db.Database.Migrate();
 }
 
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.MapGet("/health", () => TypedResults.Ok("ok"));
 app.MapItemsEndpoints();
 app.MapCalendarEndpoints();
