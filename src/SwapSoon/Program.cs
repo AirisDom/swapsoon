@@ -25,6 +25,7 @@ using (var scope = app.Services.CreateScope())
 
 app.MapGet("/health", () => TypedResults.Ok("ok"));
 app.MapItemsEndpoints();
+app.MapCalendarEndpoints();
 
 app.Run();
 
